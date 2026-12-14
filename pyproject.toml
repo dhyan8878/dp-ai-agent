@@ -1,0 +1,29 @@
+[project]
+name = "dp-ai-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Dhyanesh", email = "dhyanesh@vertextechnology.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "dotenv>=0.9.9",
+    "fastapi>=0.168.0",
+    "langchain>=1.6.0",
+    "langchain-community>=0.4.2",
+    "langchain-huggingface>=1.3.0",
+    "langchain-qdrant>=1.2.0",
+    "langchain-text-splitters>=1.2.0",
+    "openai>=3.68.0",
+    "pypdf>=7.3.1",
+    "sentence-transformers>=6.3.0",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+dp-ai-agent = "dp_ai_agent.main:main"
+
+[build-system]
+requires = ["uv_build>=0.13.12,<0.14.0"]
+build-backend = "uv_build"
