@@ -9,7 +9,7 @@ class EmbeddingPipeline:
 
     def __init__(
         self,
-        model_name: str = "sentence-transformers/all-MiniLM-L6-vEmbeddingPipeline2",
+        model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
         chunk_size: int = 1000,
         chunk_overlap: int = 200,
         qdrant_url: str = "http://localhost:6333",
