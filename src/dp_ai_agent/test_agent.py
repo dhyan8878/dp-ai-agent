@@ -15,9 +15,9 @@ def main():
 
     rag_graph = build_rag_graph(rag)
 
-    # question = "What is the Importer Exporter Code (IEC)?"
+    question = "What is the Importer Exporter Code (IEC)?"
     # question = "How long is the Importer Exporter Code (IEC) valid?" #page 11 should be accepted
-    question = "What is the procedure for obtaining a driving licence?" # No relevant document.
+    #question = "What is the procedure for obtaining a driving licence?" # No relevant document.
     
     initial_state = {
         "question": question,

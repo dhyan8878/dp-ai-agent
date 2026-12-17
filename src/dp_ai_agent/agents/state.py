@@ -1,11 +1,14 @@
-
 from typing import TypedDict, Any
 
 
 class AgentState(TypedDict):
 
     question: str
+    contextual_question: str
     search_query: str
+
+    # Previous conversation messages
+    chat_history: list[dict[str, str]]
 
     documents: list[Any]
 

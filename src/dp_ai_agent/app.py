@@ -1,28 +1,41 @@
 
 from contextlib import asynccontextmanager
+from threading import Lock
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from dp_ai_agent.search import RAGSearch
 from dp_ai_agent.agents.graph import build_rag_graph
+from dp_ai_agent.logger import setup_logging, get_logger
 
 
-# Global RAG instance
+setup_logging()
+logger = get_logger(__name__)
+
+# Global RAG instances
 rag_search = None
 rag_graph = None
 
+# In-memory conversation storage
+conversation_store: dict[str, list[dict[str, str]]] = {}
 
-# Initialize RAG and LangGraph when application starts
+# Protect conversation storage operations
+conversation_lock = Lock()
+
+# Maximum conversation history: 20 messages
+MAX_HISTORY_MESSAGES = 20
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
     global rag_search, rag_graph
 
-    print("[INFO] Starting DP AI Agent...")
+    logger.info("Starting DP AI Agent")
 
     try:
-        # Initialize existing RAG components
         rag_search = RAGSearch(
             model="gemini-3.5-flash-lite",
             model_name="sentence-transformers/all-MiniLM-L6-v2",
@@ -31,19 +44,23 @@ async def lifespan(app: FastAPI):
             top_k=3
         )
 
-        print("[SUCCESS] RAG initialized")
- 
-        # Build Agentic RAG workflow once
+        logger.info("RAG initialized successfully")
+
         rag_graph = build_rag_graph(rag_search)
 
-        print("[SUCCESS] Agentic RAG graph initialized")
+        logger.info("Agentic RAG graph initialized successfully")
 
         yield
+
+    except Exception:
+        logger.exception("Application startup failed")
+        raise
 
     finally:
         rag_search = None
         rag_graph = None
-        print("[INFO] Shutting down DP AI Agent")
+
+        logger.info("Shutting down DP AI Agent")
 
 
 app = FastAPI(
@@ -54,7 +71,8 @@ app = FastAPI(
 )
 
 
-# Request model
+# Request models
+
 class ChatRequest(BaseModel):
 
     question: str = Field(
@@ -62,6 +80,13 @@ class ChatRequest(BaseModel):
         min_length=1,
         description="User question"
     )
+
+    session_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Conversation session ID. Omit for a new session."
+    )
+
 
 # Response models
 
@@ -84,6 +109,7 @@ class EvaluationResponse(BaseModel):
 
 class ChatResponse(BaseModel):
     question: str
+    session_id: str
     answer: str
     sources: list[SourceResponse]
     is_relevant: bool
@@ -95,7 +121,13 @@ class SearchResponse(BaseModel):
     question: str
     sources: list[SourceResponse]
 
+
+class ErrorResponse(BaseModel):
+    detail: str
+
+
 # Health endpoint
+
 @app.get("/health")
 def health():
 
@@ -103,12 +135,21 @@ def health():
         "status": "healthy",
         "application": "DP AI Agent",
         "rag_initialized": rag_search is not None,
-        "agent_initialized": rag_graph is not None
+        "agent_initialized": rag_graph is not None,
+        "active_sessions": len(conversation_store)
     }
 
 
-# Agentic Chat endpoint - LangGraph
-@app.post("/chat",response_model=ChatResponse)
+# Agentic Chat endpoint
+
+@app.post(
+    "/chat",
+    response_model=ChatResponse,
+    responses={
+        500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse}
+    }
+)
 def chat(request: ChatRequest):
 
     if rag_search is None or rag_graph is None:
@@ -118,10 +159,28 @@ def chat(request: ChatRequest):
         )
 
     try:
+
+        # Generate a new session ID if one was not supplied
+        session_id = request.session_id or str(uuid4())
+
+        # Retrieve previous conversation history
+        with conversation_lock:
+            chat_history = list(
+                conversation_store.get(session_id, [])
+            )
+
+        logger.info(
+            "Processing chat request | Session: %s | History messages: %d",
+            session_id,
+            len(chat_history)
+        )
+
         # Initial LangGraph state
         initial_state = {
             "question": request.question,
+            "contextual_question": "",
             "search_query": "",
+            "chat_history": chat_history,
             "documents": [],
             "is_relevant": False,
             "retry_count": 0,
@@ -130,18 +189,50 @@ def chat(request: ChatRequest):
             "sources": [],
             "evaluation_results": []
         }
-
+        
         # Execute Agentic RAG workflow
         result = rag_graph.invoke(initial_state)
 
-        # Convert LangChain Documents to JSON-friendly dictionaries
+        # Convert documents to JSON-friendly dictionaries
         sources = rag_search.format_sources(
             result.get("documents", [])
         )
 
+        answer = result.get("answer", "")
+
+        # Store the current user question and agent answer
+        with conversation_lock:
+
+            history = conversation_store.setdefault(
+                session_id,
+                []
+            )
+
+            history.extend([
+                {
+                    "role": "user",
+                    "content": request.question
+                },
+                {
+                    "role": "assistant",
+                    "content": answer
+                }
+            ])
+
+            # Retain only the most recent 20 messages
+            conversation_store[session_id] = history[
+                -MAX_HISTORY_MESSAGES:
+            ]
+
+        logger.info(
+            "Chat request completed | Session: %s",
+            session_id
+        )
+
         return {
             "question": request.question,
-            "answer": result.get("answer", ""),
+            "session_id": session_id,
+            "answer": answer,
             "sources": sources,
             "is_relevant": result.get("is_relevant", False),
             "retry_count": result.get("retry_count", 0),
@@ -150,9 +241,12 @@ def chat(request: ChatRequest):
             )
         }
 
-    except Exception as e:
+    except HTTPException:
+        raise
 
-        print(f"[ERROR] Agentic chat failed: {e}")
+    except Exception:
+
+        logger.exception("Agentic chat request failed")
 
         raise HTTPException(
             status_code=500,
@@ -161,7 +255,15 @@ def chat(request: ChatRequest):
 
 
 # Search endpoint - Qdrant only
-@app.post("/search",response_model=SearchResponse)
+
+@app.post(
+    "/search",
+    response_model=SearchResponse,
+    responses={
+        500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse}
+    }
+)
 def search(request: ChatRequest):
 
     if rag_search is None:
@@ -176,9 +278,12 @@ def search(request: ChatRequest):
 
         return result
 
-    except Exception as e:
+    except HTTPException:
+        raise
 
-        print(f"[ERROR] Search failed: {e}")
+    except Exception:
+
+        logger.exception("Document search request failed")
 
         raise HTTPException(
             status_code=500,

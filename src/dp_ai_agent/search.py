@@ -7,7 +7,9 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from dp_ai_agent.embedding import EmbeddingPipeline
+from dp_ai_agent.logger import get_logger
 
+logger = get_logger(__name__)
 
 class RAGSearch:
 
@@ -49,9 +51,9 @@ class RAGSearch:
             base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
         )
 
-        print("[INFO] RAG Search initialized")
-        print(f"[INFO] Collection: {collection_name}")
-        print(f"[INFO] Model: {model}")
+        logger.info("RAG Search initialized")
+        logger.info("Collection: %s", collection_name)
+        logger.info("Model: %s", self.model)
 
     # Retrieve relevant documents
     def retrieve(self, user_query: str):
@@ -198,9 +200,8 @@ class RAGSearch:
 
     # Console chat (optional; not used by FastAPI)
     def chat(self):
-
-        print("DOCUMENT RAG ASSISTANT")
-        print("Type 'exit' to stop.")
+        logger.info("DOCUMENT RAG ASSISTANT")
+        logger.info("Type 'exit' to stop.")
 
         while True:
 
@@ -214,4 +215,4 @@ class RAGSearch:
 
             result = self.ask(user_query)
 
-            print("\nAI:", result["answer"])
+            logger.info("\nAI:", result["answer"])

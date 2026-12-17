@@ -5,6 +5,9 @@ from qdrant_client import QdrantClient
 
 from dp_ai_agent.data_loader import load_all_documents
 from dp_ai_agent.embedding import EmbeddingPipeline
+from dp_ai_agent.logger import get_logger
+
+logger =  get_logger("__name__")
 
 
 # --------------------------------------------------
@@ -33,7 +36,7 @@ CHUNK_OVERLAP = 200
 
 def index_documents():
 
-    print("\n========== DOCUMENT INDEXING STARTED ==========\n")
+    logger.info("========== DOCUMENT INDEXING STARTED ==========")
 
     # 1. Check PDF directory
     if not PDF_DIRECTORY.exists():
@@ -45,7 +48,7 @@ def index_documents():
     qdrant = QdrantClient(url=QDRANT_URL)
 
     try:
-        print("[INFO] Connected to Qdrant")
+        logger.info("Connected to Qdrant")
 
         # Prevent accidental duplicate indexing
         if qdrant.collection_exists(COLLECTION_NAME):
@@ -57,14 +60,14 @@ def index_documents():
             )
 
         # 3. Load PDF documents
-        print("\n[STEP 1] Loading PDF documents")
+        logger.info("[STEP 1] Loading PDF documents")
 
         documents = load_all_documents(str(PDF_DIRECTORY))
 
         if not documents:
             raise ValueError("No PDF documents were loaded")
 
-        print(f"[SUCCESS] Loaded {len(documents)} PDF pages")
+        logger.info("[SUCCESS] Loaded %d PDF pages",len(documents))
 
         # Add consistent metadata
         for document in documents:
@@ -84,7 +87,7 @@ def index_documents():
                 ) + 1
 
         # 4. Initialize embedding pipeline
-        print("\n[STEP 2] Initializing embedding pipeline")
+        logger.info("[STEP 2] Initializing embedding pipeline")
 
         pipeline = EmbeddingPipeline(
             model_name=EMBEDDING_MODEL,
@@ -95,17 +98,17 @@ def index_documents():
         )
 
         # 5. Chunk documents
-        print("\n[STEP 3] Splitting documents into chunks")
+        logger.info("[STEP 3] Splitting documents into chunks")
 
         chunks = pipeline.chunk_documents(documents)
 
         if not chunks:
             raise ValueError("No document chunks were generated")
 
-        print(f"[SUCCESS] Generated {len(chunks)} chunks")
+        logger.info("[SUCCESS] Generated %d chunks",len(chunks))
 
         # 6. Generate embeddings and store in Qdrant
-        print("\n[STEP 4] Generating embeddings and storing")
+        logger.info("[STEP 4] Generating embeddings and storing")
 
         pipeline.store_documents(chunks)
 
@@ -114,14 +117,14 @@ def index_documents():
             COLLECTION_NAME
         )
 
-        print("\n========== INDEXING SUMMARY ==========")
+        logger.info("========== INDEXING SUMMARY ==========")
 
-        print(f"PDF pages loaded : {len(documents)}")
-        print(f"Chunks generated : {len(chunks)}")
-        print(f"Qdrant collection: {COLLECTION_NAME}")
-        print(f"Stored points    : {collection_info.points_count}")
+        logger.info("PDF pages loaded : %d",len(documents))
+        logger.info("Chunks generated : %d",len(chunks))
+        logger.info("Qdrant collection: %s",COLLECTION_NAME)
+        logger.info("Stored points    : %d",{collection_info.points_count})
 
-        print("\n[SUCCESS] Document indexing completed")
+        logger.info("[SUCCESS] Document indexing completed")
 
     finally:
         qdrant.close()

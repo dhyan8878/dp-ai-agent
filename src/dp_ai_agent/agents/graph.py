@@ -5,6 +5,7 @@ from langgraph.graph import StateGraph, START, END
 
 from dp_ai_agent.agents.state import AgentState
 from dp_ai_agent.agents.nodes import (
+    contextualize_question,
     retrieve_documents,
     evaluate_retrieval,
     rewrite_query,
@@ -28,7 +29,12 @@ def build_rag_graph(rag):
 
     workflow = StateGraph(AgentState)
 
-    # Inject the existing RAGSearch instance into every node
+    # Contextualize the question using conversation history
+    workflow.add_node(
+        "contextualize_question",
+        partial(contextualize_question, rag=rag)
+    )
+
     workflow.add_node(
         "retrieve_documents",
         partial(retrieve_documents, rag=rag)
@@ -50,7 +56,16 @@ def build_rag_graph(rag):
     )
 
     # Workflow entry
-    workflow.add_edge(START, "retrieve_documents")
+    workflow.add_edge(
+        START,
+        "contextualize_question"
+    )
+
+    # Contextualization -> Retrieval
+    workflow.add_edge(
+        "contextualize_question",
+        "retrieve_documents"
+    )
 
     # Retrieval -> Evaluation
     workflow.add_edge(
@@ -75,6 +90,9 @@ def build_rag_graph(rag):
     )
 
     # Workflow exit
-    workflow.add_edge("generate_answer", END)
+    workflow.add_edge(
+        "generate_answer",
+        END
+    )
 
     return workflow.compile()

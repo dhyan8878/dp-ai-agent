@@ -3,7 +3,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_qdrant import QdrantVectorStore
+from dp_ai_agent.logger import get_logger
 
+logger =  get_logger("__name__")
 
 class EmbeddingPipeline:
 
@@ -31,7 +33,7 @@ class EmbeddingPipeline:
             }
         )
 
-        print(f"[INFO] Loaded embedding model: {model_name}")
+        logger.info("Loaded embedding model:%s", model_name)
 
     # Split documents
     def chunk_documents(self, documents: List[Document]) -> List[Document]:
@@ -44,7 +46,7 @@ class EmbeddingPipeline:
 
         chunks = splitter.split_documents(documents)
 
-        print(f"[INFO] Created {len(chunks)} chunks")
+        logger.info("Created %d chunks",len(chunks))
 
         return chunks
 
@@ -59,7 +61,7 @@ class EmbeddingPipeline:
             distance="Cosine",
         )
 
-        print(f"[SUCCESS] Stored {len(chunks)} chunks in Qdrant")
+        logger.info("[SUCCESS] Stored %d chunks in Qdrant",len(chunks))
 
         return vector_store
 
