@@ -36,3 +36,10 @@ dist/
 .DS_Store
 Thumbs.db
 qdrant-backup/
+
+# React / Node
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+*.log

@@ -19,7 +19,7 @@ class RAGSearch:
         model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
         qdrant_url: str = "http://localhost:6333",
         collection_name: str = "dp-ai-vector-docs",
-        top_k: int = 3,
+        top_k: int = 10,
         api_key: Optional[str] = None
     ):
 

@@ -282,6 +282,18 @@ For an irrelevant passage, return:
             }
 
             evaluation_results.append(result)
+            logger.info(
+                "RETRIEVAL EVALUATION | document=%d | page=%s | "
+                "model_relevant=%s | accepted=%s | evidence_verified=%s | "
+                "confidence=%.2f | reason=%s",
+                index,
+                doc.metadata.get("page_number", "Unknown"),
+                relevant,
+                accepted,
+                len(verified_evidence) > 0,
+                confidence,
+                reason
+            )
 
             if accepted:
                 relevant_documents.append(doc)
@@ -290,7 +302,6 @@ For an irrelevant passage, return:
                 logger.info("[AGENT] Document %d: NOT RELEVANT evidence not verified or relevance rejected",index)
 
             logger.info("[AGENT] Reason:%s",reason)
-
         except (json.JSONDecodeError, ValueError, TypeError) as exc:
             logger.exception("[AGENT] Document %d: Evaluation response invalid %s",index,exc )
 
@@ -319,6 +330,11 @@ For an irrelevant passage, return:
                 "evidence_verified": False
             })
 
+    logger.info(
+        "RETRIEVAL SUMMARY | total_docs=%s | relevant_docs=%s",
+        len(documents),
+        len(relevant_documents)
+    )
     is_relevant = len(relevant_documents) > 0
     
     logger.info("[AGENT]Relevant documents %d/%d",len(relevant_documents),len(documents) )
@@ -390,7 +406,47 @@ def generate_answer(state: AgentState, rag: RAGSearch):
         sources = []
 
     else:
-        context = rag.build_context(documents)
+        # Sort documents by source and page number.
+        def document_sort_key(doc):
+            source = doc.metadata.get(
+                "document_name",
+                doc.metadata.get("source", "Unknown")
+            )
+
+            page = doc.metadata.get(
+                "page_number",
+                doc.metadata.get("page_label",
+                                 doc.metadata.get("page", 0))
+            )
+
+            try:
+                page = int(page)
+            except (ValueError, TypeError):
+                page = 0
+
+            return source, page
+
+        ordered_documents = sorted(
+            documents,
+            key=document_sort_key
+        )
+        logger.info(
+            "DOCUMENT ORDER BEFORE SORT: %s",
+            [
+                doc.metadata.get("page_number")
+                for doc in documents
+            ]
+        )
+
+        logger.info(
+            "DOCUMENT ORDER AFTER SORT: %s",
+            [
+                doc.metadata.get("page_number")
+                for doc in ordered_documents
+            ]
+        )
+        # Build context using document/page order.
+        context = rag.build_context(ordered_documents)
 
         answer = rag.generate_answer(
             user_query=(
@@ -399,7 +455,12 @@ def generate_answer(state: AgentState, rag: RAGSearch):
             ),
             context=context
         )
-        sources = rag.format_sources(documents)
+
+        sources = rag.format_sources(ordered_documents)
+    logger.info(
+        "FINAL SOURCE ORDER: %s",
+        [source.get("page") for source in sources]
+    )
 
     logger.info("[AGENT] Final answer generated")
 
