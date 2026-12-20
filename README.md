@@ -12,6 +12,16 @@ Users can ask questions about export procedures and receive answers grounded in 
 
 The application also supports conversational follow-up questions, user authentication and persistent conversation history.
 
+## Application Screenshots
+
+### Login
+
+![Application Login](screenshots/login.png)
+
+### Agentic RAG Chat
+
+![Agentic RAG Chat with Source Evidence](screenshots/agentic-rag-chat.png)
+
 ## Features
 
 - **Document-based RAG:** Retrieve relevant PDF document chunks using vector similarity search.
