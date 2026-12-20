@@ -2,8 +2,8 @@
 from uuid import UUID
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
-
+from pydantic import BaseModel, ConfigDict,  Field
+from typing import Any
 
 class ConversationResponse(BaseModel):
     id: UUID
@@ -22,7 +22,9 @@ class DeleteConversationResponse(BaseModel):
 class ConversationMessage(BaseModel):
     role: str
     content: str
-
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    is_relevant: bool | None = None
+    retry_count: int | None = None
 
 class ConversationHistoryResponse(BaseModel):
     conversation_id: UUID

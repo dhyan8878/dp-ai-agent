@@ -18,6 +18,7 @@ from dp_ai_agent.database.repositories.message_repository import (
     create_message,
     get_latest_messages,
 )
+from typing import Any
 
 
 class ConversationService:
@@ -72,8 +73,8 @@ class ConversationService:
         conversation_id: UUID,
         user_id: UUID,
         limit: int = 20,
-    ) -> list[dict[str, str]]:
-        """Retrieve the latest conversation messages."""
+    ) -> list[dict[str, Any]]:
+        """Retrieve the latest conversation messages with saved metadata."""
 
         conversation = self.get_conversation(
             conversation_id,
@@ -89,14 +90,20 @@ class ConversationService:
             limit=limit,
         )
 
-        return [
-            {
+        history = []
+
+        for message in messages:
+            metadata = message.message_metadata or {}
+
+            history.append({
                 "role": message.role,
                 "content": message.content,
-            }
-            for message in messages
-        ]
+                "sources": metadata.get("sources", []),
+                "is_relevant": metadata.get("is_relevant"),
+                "retry_count": metadata.get("retry_count"),
+            })
 
+        return history
     def save_exchange(
         self,
         conversation_id: UUID,

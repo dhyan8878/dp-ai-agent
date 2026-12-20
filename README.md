@@ -1,345 +1,278 @@
-# DP AI Agent
+# DP AI Agent – Agentic RAG Application
 
-A document-based Retrieval-Augmented Generation (RAG) application built
-with Python, LangChain, Qdrant, Hugging Face embeddings, Gemini, and
-FastAPI.
+An educational Agentic Retrieval-Augmented Generation (RAG) application built using Python, LangGraph, FastAPI, Google Gemini, Qdrant, PostgreSQL and React.
 
-The application retrieves relevant passages from an existing Qdrant
-vector collection and uses Gemini to generate answers grounded in the
-retrieved document content.
+This project explores agentic workflows for document-based question answering, including conversational context, retrieval evaluation, query rewriting and evidence-grounded answer generation.
+
+## Project Overview
+
+The application uses the **DGFT Niryat Bandhu Scheme Practical Guide (2023–24)** as its primary knowledge source.
+
+Users can ask questions about export procedures and receive answers grounded in the source document, with supporting page references and retrieved text excerpts.
+
+The application also supports conversational follow-up questions, user authentication and persistent conversation history.
 
 ## Features
 
-- Load PDF documents into LangChain `Document` objects.
-- Split documents into smaller chunks.
-- Generate embeddings using `sentence-transformers/all-MiniLM-L6-v2`.
-- Store and retrieve document vectors using Qdrant.
-- Search the existing vector collection without calling the LLM.
-- Generate context-grounded answers using Gemini through its
-  OpenAI-compatible API.
-- Expose RAG search and chat functionality through FastAPI.
-- Return source information, including document path and page number.
+- **Document-based RAG:** Retrieve relevant PDF document chunks using vector similarity search.
+- **Agentic RAG:** Orchestrate retrieval and answer-generation workflows using LangGraph.
+- **Contextual question rewriting:** Understand follow-up questions using previous conversation messages.
+- **Retrieval evaluation:** Evaluate retrieved passages before generating answers.
+- **Query rewriting:** Retry retrieval when relevant evidence is insufficient.
+- **Grounded answer generation:** Generate answers using retrieved document context.
+- **Source evidence:** Display document names, page numbers and retrieved text excerpts.
+- **User authentication:** Registration and JWT-based login.
+- **Conversation management:** Create, reopen and delete conversations.
+- **Persistent conversation history:** Store messages and assistant metadata in PostgreSQL.
+- **React chat interface:** Markdown rendering and expandable source evidence.
 
 ## Technology Stack
 
-Component Technology
+| Component              | Technology            |
+| ---------------------- | --------------------- |
+| Language               | Python 3.12+          |
+| Backend API            | FastAPI               |
+| Agent orchestration    | LangGraph             |
+| LLM                    | Google Gemini         |
+| Embeddings             | Sentence Transformers |
+| Embedding model        | all-MiniLM-L6-v2      |
+| Vector database        | Qdrant                |
+| Relational database    | PostgreSQL            |
+| ORM                    | SQLAlchemy            |
+| Frontend               | React + Vite          |
+| UI framework           | Bootstrap             |
+| Icons                  | Bootstrap Icons       |
+| Python package manager | uv                    |
+| Containerization       | Docker                |
 
----
+## Architecture
 
-Language Python 3.12
-Package and environment management uv
-API framework FastAPI
-ASGI server Uvicorn
-RAG framework LangChain
-Embedding model `sentence-transformers/all-MiniLM-L6-v2`
-Vector database Qdrant
-LLM Gemini (`gemini-3.5-flash-lite`)
-LLM client OpenAI Python SDK
-PDF loading LangChain PDF loader
-Containerization Docker Compose
+### Agentic RAG workflow
+
+The application uses a LangGraph workflow consisting of the following stages:
+
+1. **Contextualize Question:** Convert follow-up questions into standalone questions using conversation history.
+2. **Retrieve Documents:** Search Qdrant for relevant document chunks.
+3. **Evaluate Retrieval:** Evaluate the relevance of retrieved passages.
+4. **Conditional Routing:** Decide whether to generate an answer or retry retrieval.
+5. **Rewrite Query:** Rewrite the search query when relevant evidence is insufficient.
+6. **Generate Answer:** Generate an answer using relevant retrieved passages and preserve source references.
+
+### Workflow diagram
+
+```mermaid
+flowchart TD
+    A([User Question]) --> B[Contextualize Question]
+    B --> C[Retrieve Documents]
+    C --> D[Evaluate Retrieval]
+    D --> E{Relevant Documents?}
+    E -->|Yes| F[Generate Answer]
+    E -->|No| G[Rewrite Query]
+    G --> C
+    F --> H[Return Answer and Sources]
+    H --> I[(PostgreSQL)]
+```
+
+### Conversational flow
+
+Conversation history is stored in PostgreSQL.
+
+For an existing conversation:
+
+1. Retrieve previous messages.
+2. Pass conversation history into the LangGraph state.
+3. Contextualize the latest user question.
+4. Retrieve relevant document chunks using the contextualized question.
+5. Generate an evidence-grounded response.
+6. Save the new question, answer and source metadata.
 
 ## Project Structure
 
 ```text
 dp-ai-agent/
-├── data/
-│   ├── pdf/
-│   └── text_files/
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   └── vite.config.js
+│
+├── migrations/
+│
+├── qdrant-backup/
+│
+├── scripts/
+│
 ├── src/
 │   └── dp_ai_agent/
-│       ├── __init__.py
+│       ├── agents/
+│       ├── auth/
+│       ├── database/
+│       ├── documents/
+│       ├── services/
 │       ├── app.py
+│       ├── check_ssl.py
 │       ├── data_loader.py
 │       ├── embedding.py
+│       ├── indexing_docs.py
+│       ├── logger.py
 │       ├── main.py
-│       └── search.py
+│       ├── memory_store.py
+│       ├── search.py
+│       ├── test_agent.py
+│       └── test_memory.py
+│
+├── tests/
 ├── .env
 ├── .gitignore
-├── .python-version
-├── docker-compose.yml
 ├── pyproject.toml
-├── README.md
-└── uv.lock
+└── README.md
 ```
-
-> `indexing_docs.py` is not part of the current application workflow.
-> The API connects to the already-indexed Qdrant collection.
 
 ## Prerequisites
 
-Install or prepare the following:
+- Python 3.12+
+- Node.js and npm
+- Docker Desktop
+- PostgreSQL
+- Qdrant
+- Google Gemini API key
 
-- Python 3.12
-- [uv](https://docs.astral.sh/uv/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-- A Gemini API key
+## Configuration
 
-## Setup
+Create a `.env` file in the repository root.
 
-### 1. Clone the repository
+Configure the required environment variables according to your application:
 
-```powershell
-git clone <your-repository-url>
-cd dp-ai-agent
+```env
+GEMINI_API_KEY=your_gemini_api_key
+
+DATABASE_URL=your_postgresql_connection_string
+
+QDRANT_URL=http://localhost:6333
+
+FRONTEND_URLS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-### 2. Select Python 3.12
+Additional environment variables may be required depending on your database and authentication configuration.
 
-The project uses a `.python-version` file containing:
+**Security:** Never commit `.env` files, passwords, JWT secrets or API keys to GitHub.
+
+## Running the Application
+
+### 1. Start Qdrant
+
+Start your Qdrant Docker container.
+
+Default local URL:
 
 ```text
-3.12
+http://localhost:6333
 ```
 
-The `pyproject.toml` should specify a compatible Python range, for
-example:
+Ensure the existing collection and indexed documents are available.
 
-```toml
-requires-python = ">=3.12,<3.13"
-```
+### 2. Set up the Python environment
 
-Install Python 3.12 if it is not already available:
-
-```powershell
-uv python install 3.12
-```
-
-### 3. Install project dependencies
+Open a terminal in the repository root:
 
 ```powershell
 uv sync
 ```
 
-`uv sync` creates or updates the project's `.venv` environment and
-installs dependencies from the project configuration and lockfile.
+This installs the dependencies defined in `pyproject.toml`.
 
-### 4. Configure environment variables
+### 3. Start the FastAPI backend
 
-Create a `.env` file in the project root:
-
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
-
-Do not commit `.env` or expose your API key. Keep `.env` in
-`.gitignore`.
-
-## Start Qdrant
-
-The current `docker-compose.yml` exposes Qdrant's HTTP API on port
-`6333`.
-
-Start Qdrant:
-
-```powershell
-docker compose up -d
-```
-
-Check the container:
-
-```powershell
-docker compose ps
-```
-
-Check Qdrant collections:
-
-```powershell
-Invoke-RestMethod http://localhost:6333/collections
-```
-
-The application is configured to use this existing collection:
-
-```text
-dp-ai-vector-docs
-```
-
-The collection must already contain vectors generated with the same
-embedding model used by the application. The API does not index or
-recreate the collection.
-
-Qdrant dashboard:
-
-http://localhost:6333/dashboard
-
-## Run the FastAPI application
-
-From the project root, run:
+From the repository root:
 
 ```powershell
 uv run uvicorn dp_ai_agent.app:app --reload
 ```
 
-The API will be available at:
+This assumes `app.py` exposes the FastAPI instance as `app` and the package is available through your project's configured Python path.
 
-- API base URL: http://127.0.0.1:8000
-- Swagger UI: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
+API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 4. Start the React frontend
+
+Open another terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the application:
+
+```text
+http://localhost:5173
+```
 
 ## API Endpoints
 
-### Health check
+| Method | Endpoint                       | Description                    |
+| ------ | ------------------------------ | ------------------------------ |
+| POST   | `/auth/register`               | Register a user                |
+| POST   | `/auth/login`                  | Authenticate and obtain JWT    |
+| GET    | `/auth/me`                     | Retrieve current user          |
+| POST   | `/chat`                        | Submit a question              |
+| GET    | `/conversations`               | List conversations             |
+| GET    | `/conversations/{id}/messages` | Retrieve conversation messages |
+| DELETE | `/conversations/{id}`          | Delete a conversation          |
 
-**GET** `/health`
+Authenticated endpoints require a Bearer token.
 
-Checks whether the API is running and the RAG service has initialized.
+## Source Evidence
 
-Example:
+Each answer can display supporting evidence retrieved from the source PDF.
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
-```
+Evidence includes:
 
-### Chat
+- Source document name
+- PDF page number
+- Retrieved text excerpt
 
-**POST** `/chat`
+This helps users inspect the source information behind generated answers.
 
-Retrieves relevant document chunks, sends the context and question to
-Gemini, and returns an answer with source information.
+## Learning Objectives
 
-Request:
+This project explores:
 
-```json
-{
-  "question": "What is an Importer Exporter Code?"
-}
-```
+- Retrieval-Augmented Generation
+- Embeddings and vector databases
+- Semantic similarity search
+- LangGraph state management
+- Agentic workflows
+- Conditional graph execution
+- Retrieval evaluation
+- Query contextualization and rewriting
+- Conversational history and memory
+- Persistent chat storage
+- Evidence-grounded answer generation
 
-Example PowerShell request:
+## Future Experiments
 
-```powershell
-$body = @{
-    question = "What is an Importer Exporter Code?"
-} | ConvertTo-Json
+Potential areas for further exploration:
 
-Invoke-RestMethod `
-    -Uri http://127.0.0.1:8000/chat `
-    -Method Post `
-    -ContentType "application/json" `
-    -Body $body
-```
+- Mem0 for long-term conversational memory
+- Neo4j knowledge graphs
+- Graph-based retrieval
+- Hybrid search
+- Advanced retrieval strategies
+- RAG evaluation and benchmarking
 
-The response contains:
+## Disclaimer
 
-- `question`: the submitted question
-- `answer`: the generated answer
-- `sources`: retrieved passages with page and source metadata
-
-### Search
-
-**POST** `/search`
-
-Searches Qdrant and returns relevant document chunks without calling
-Gemini.
-
-Request:
-
-```json
-{
-  "question": "What is an Importer Exporter Code?"
-}
-```
-
-This endpoint is useful for testing retrieval quality separately from
-answer generation.
-
-## Run the optional console application
-
-If the console entry point is configured in `pyproject.toml`, run:
-
-```powershell
-uv run dp-ai-agent
-```
-
-The interactive RAG console, if retained in `RAGSearch`, can also be
-invoked from a small module or script that initializes `RAGSearch` and
-calls its `chat()` method.
-
-## How the RAG Flow Works
-
-1.  The client submits a question to the FastAPI endpoint.
-2.  The `RAGSearch` class converts the question into an embedding
-    through the configured Hugging Face embedding model.
-3.  Qdrant searches the `dp-ai-vector-docs` collection for similar
-    vectors.
-4.  The application builds context from the retrieved passages,
-    including page numbers and source paths.
-5.  Gemini receives the question and retrieved context.
-6.  The API returns the generated answer and the retrieved source
-    information.
-
-## Important Configuration
-
-The current application configuration uses:
-
-Setting Current value
-
----
-
-Python 3.12
-Qdrant URL `http://localhost:6333`
-Qdrant collection `dp-ai-vector-docs`
-Embedding model `sentence-transformers/all-MiniLM-L6-v2`
-Embedding dimensions 384
-Gemini model `gemini-3.5-flash-lite`
-Default retrieval count 3
-
-If you change the embedding model, make sure the query embedding model
-matches the model used to index the collection. A different vector
-dimension or embedding space requires a separately prepared collection
-and re-indexing.
-
-## Development Notes
-
-- Run commands from the project root so `uv` uses the correct project
-  environment.
-- Use `uv add <package>` to add dependencies and update the project
-  configuration and lockfile.
-- Use `uv sync` after changing dependencies or when setting up the
-  project on another machine.
-- The embedding model is loaded when the RAG service initializes.
-  Avoid initializing it separately for every request.
-- The current API uses synchronous retrieval and LLM calls. Review
-  concurrency, timeouts, authentication, and rate limiting before
-  production deployment.
-- Do not expose Qdrant or the API publicly without appropriate network
-  and access controls.
-
-## Troubleshooting
-
-### Qdrant connection error
-
-Confirm Docker is running:
-
-```powershell
-docker compose ps
-```
-
-Then check:
-
-```powershell
-Invoke-RestMethod http://localhost:6333/collections
-```
-
-### Collection not found
-
-Confirm that `dp-ai-vector-docs` exists and that it contains the indexed
-vectors. The API connects to an existing collection; it does not create
-or populate it.
-
-### Gemini API key missing
-
-Confirm that `.env` exists in the project root and contains
-`GEMINI_API_KEY`. Do not print or share the key when debugging.
-
-### Python or package version mismatch
-
-Check the interpreter used by the project:
-
-```powershell
-uv run python --version
-uv run python -c "import sys; print(sys.executable)"
-```
+This is an educational project developed to explore Agentic RAG concepts and related technologies. It is not an official DGFT application and should not be treated as a substitute for current government guidance.
 
 ## License
 
-Add the license terms applicable to this project before distributing it.
+A license can be added when the repository is ready for public distribution.
