@@ -1,3 +1,5 @@
+![DP AI Agent Banner](screenshots/dp-ai-agent-banner.png)
+
 # DP AI Agent – Agentic RAG Application
 
 An educational Agentic Retrieval-Augmented Generation (RAG) application built using Python, LangGraph, FastAPI, Google Gemini, Qdrant, PostgreSQL and React.
